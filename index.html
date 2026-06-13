@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>あなたにピッタリの住まい診断</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+            background-color: #f4f7f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        #match-system-container {
+            max-width: 600px;
+            width: 90%;
+            margin: 20px auto;
+            padding: 30px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            background-color: #ffffff;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            text-align: center;
+            box-sizing: border-box;
+        }
+        .progress-container {
+            width: 100%;
+            background-color: #f0f0f0;
+            height: 8px;
+            border-radius: 4px;
+            margin-bottom: 25px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            width: 0%;
+            background-color: #004bb1;
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+        #question-text {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 25px;
+            line-height: 1.5;
+            min-height: 54px;
+        }
+        .btn-option {
+            display: block;
+            width: 100%;
+            padding: 14px 15px;
+            margin: 12px 0;
+            background-color: #f8f9fa;
+            border: 1px solid #ccd1d9;
+            border-radius: 6px;
+            font-size: 15px;
+            text-align: left;
+            cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s;
+            color: #333;
+            font-weight: 500;
+            box-sizing: border-box;
+        }
+        .btn-option:hover {
+            background-color: #eef4ff;
+            border-color: #004bb1;
+            color: #004bb1;
+        }
+        #result-box {
+            text-align: center;
+            padding: 10px 0;
+        }
+        .result-title {
+            color: #ff6f00;
+            font-size: 20px;
+            font-weight: bold;
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+        #result-text {
+            font-size: 15px;
+            color: #333;
+            line-height: 1.6;
+            margin-bottom: 30px;
+        }
+        .btn-final {
+            display: inline-block;
+            background-color: #ff6f00;
+            color: white;
+            padding: 14px 35px;
+            text-decoration: none;
+            border-radius: 30px;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(255,111,0,0.3);
+            transition: transform 0.2s;
+        }
+        .btn-final:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(255,111,0,0.4);
+        }
+    </style>
+</head>
+<body>
+
+<div id="match-system-container">
+    <div style="text-align: center; margin-bottom: 25px;">
+        <h3 style="color: #004bb1; margin: 0 0 10px 0; font-size: 22px;">あなたにピッタリの住まい診断</h3>
+        <p style="color: #666; margin: 0; font-size: 14px;">3つの質問に答えるだけで、おすすめの物件をご案内します！</p>
+    </div>
+
+    <div id="question-box">
+        <div class="progress-container">
+            <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <p id="question-text"></p>
+        <div id="answer-buttons"></div>
+    </div>
+
+    <div id="result-box" style="display: none;">
+        <div class="result-title">診断結果が出ました！</div>
+        <p id="result-text"></p>
+        <a id="result-link" href="#" target="_top" class="btn-final">
+            おすすめ物件を見る（公式ページへ）
+        </a>
+    </div>
+</div>
+
+<script>
+    // 進行状況を管理するステップ数（0 = Q1, 1 = Q2, 2 = Q3）
+    let currentStep = 0;
+    
+    // ユーザーが選んだ選択肢の履歴を記憶する変数
+    let userChoices = [];
+
+    // 質問データ（一本道で3問目まで進みます）
+    const questions = [
+        {
+            text: "Q1. 今回のお部屋探しで、一番重視したいポイントはどちらですか？",
+            answers: [
+                { text: "とにかく初期費用や月々のコストを抑えたい！", value: "コスト" },
+                { text: "設備の充実度やお部屋の綺麗さを重視したい！", value: "こだわり" }
+            ]
+        },
+        {
+            text: "Q2. 理想の「間取り・広さ」はどちらに近いですか？",
+            answers: [
+                { text: "一人暮らしにちょうどいい広さ（1K〜1LDK）", value: "単身" },
+                { text: "ファミリーや二人でゆったり（2LDK〜）", value: "広め" }
+            ]
+        },
+        {
+            text: "Q3. お部屋の「周辺環境や立地」に求めるものは？",
+            answers: [
+                { text: "駅が近い、または通勤・通学に便利な場所", value: "駅近" },
+                { text: "駅から少し離れても、閑静で落ち着いた場所", value: "閑静" }
+            ]
+        }
+    ];
+
+    // 【全8パターン】3つの選択肢の組み合わせに応じた結果一覧
+    const results = {
+        "コスト-単身-駅近": {
+            text: "あなたには<strong>『上田ハイムC』</strong>がオススメです！<br>幡生駅まで徒歩8分。家賃と共益費で30,000円です！",
+            url: "https://www.sanbayashi.co.jp/chintai/detail-61ca6ffa4aaccd0bc884c9a7/"
+        },
+        "コスト-単身-閑静": {
+            text: "あなたには<strong>『サンレジデンスM1』</strong>がオススメです！<br>静かな環境で暮らしやすく、月々2万円台です！。",
+            url: "https://www.sanbayashi.co.jp/chintai/detail-6993ee54b2e1978eea18ec82/"
+        },
+        "コスト-広め-駅近": {
+            text: "あなたには<strong>『サンガーデン勝本A』</strong>がオススメです！<br>綾羅木駅から徒歩3分、洗面台など新調してます！",
+            url: "https://www.sanbayashi.co.jp/chintai/detail-62e4de72a078a778295102dc/"
+        },
+        "コスト-広め-閑静": {
+            text: "あなたには<strong>『シャトー垣本』</strong>がオススメです！<br>閑静な住宅街にあり、全室6帖以上の3DKです！",
+            url: "https://www.sanbayashi.co.jp/chintai/detail-6705016e23f0de36114a77cf/"
+        },
+        "こだわり-単身-駅近": {
+            text: "あなたには<strong>『Equilibrioビル』</strong>がオススメです！<br>下関駅まで徒歩6分。オール電化の築浅物件です！",
+            url: "https://www.sanbayashi.co.jp/chintai/detail-68aff0226df5fa75e2654176/"
+        },
+        "こだわり-単身-閑静": {
+            text: "あなたには<strong>『グランド・アイ一の宮』</strong>がオススメです！<br>オートロック付き、ゆったりロフトのお部屋です！。",
+            url: "https://www.sanbayashi.co.jp/chintai/detail-69b3e7178b7cd16bd3157a1d/"
+        },
+        "こだわり-広め-駅近": {
+            text: "あなたには<strong>『サンフォレスト一の宮』</strong>がオススメです！<br>下関駅南口の目の前！エアコン2基、ついてます！",
+            url: "https://www.sanbayashi.co.jp/chintai/detail-659a044c339f8a247c74b9f1/"
+        },
+        "こだわり-広め-閑静": {
+            text: "あなたには<strong>『インペリアル下関』</strong>がオススメです！<br>陽当たり＆見晴らし良好！4LDKの広々としたお部屋です。",
+            url: "https://www.sanbayashi.co.jp/chintai/detail-69f076f63653bf48640b0506/"
+        }
+    };
+
+    function render() {
+        const qBox = document.getElementById('question-box');
+        const rBox = document.getElementById('result-box');
+        
+        // 3問目までの場合
+        if (currentStep < questions.length) {
+            const q = questions[currentStep];
+            document.getElementById('question-text').innerText = q.text;
+            
+            // 進捗バーの更新（1問目なら33%、2問目なら66%、3問目なら100%）
+            const progress = ((currentStep + 1) / questions.length) * 100;
+            document.getElementById('progress-fill').style.width = progress + '%';
+            
+            const btnContainer = document.getElementById('answer-buttons');
+            btnContainer.innerHTML = '';
+            
+            q.answers.forEach(ans => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-option';
+                btn.innerHTML = ans.text;
+                
+                btn.onclick = () => {
+                    // 選んだ選択肢（value）を履歴に保存
+                    userChoices.push(ans.value);
+                    // 次の質問ステップへ
+                    currentStep++;
+                    render();
+                };
+                btnContainer.appendChild(btn);
+            });
+        } else {
+            // 3問すべて答え終わったら結果判定
+            qBox.style.display = 'none';
+            rBox.style.display = 'block';
+            
+            // 履歴を「-」で繋いでキーワードを作る（例：「コスト-単身-駅近」）
+            const resultKey = userChoices.join('-');
+            const res = results[resultKey];
+            
+            // 結果画面の書き換え
+            document.getElementById('result-text').innerHTML = res.text;
+            document.getElementById('result-link').href = res.url;
+        }
+    }
+
+    window.onload = function() {
+        render();
+    };
+</script>
+</body>
+</html>
